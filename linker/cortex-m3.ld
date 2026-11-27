@@ -9,6 +9,9 @@ MEMORY
 /* Initial stack pointer: top of RAM (full-descending stack) */
 _estack = ORIGIN(RAM) + LENGTH(RAM);
 
+/* RAM kept free for the stack between the end of .bss and _estack */
+_min_stack_size = 0x800; /* 2 KiB */
+
 SECTIONS
 {
   /* Vector table must be the very first thing in flash */
@@ -26,6 +29,12 @@ SECTIONS
     *(.text*)
     *(.rodata*)
     . = ALIGN(4);
+  } > FLASH
+
+  /* Unwind index some compilers emit; placed explicitly instead of as an orphan */
+  .ARM.exidx :
+  {
+    *(.ARM.exidx*)
   } > FLASH
 
   /* Flash address where .data's initial values are stored */
@@ -51,4 +60,7 @@ SECTIONS
     . = ALIGN(4);
     _ebss = .;
   } > RAM
+
+  /* Fail the link, not the device, if globals leave too little room for the stack */
+  ASSERT(_ebss + _min_stack_size <= _estack, "RAM overflow: .data + .bss + stack do not fit")
 }

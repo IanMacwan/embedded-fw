@@ -1,5 +1,6 @@
 CC      := arm-none-eabi-gcc
 OBJCOPY := arm-none-eabi-objcopy
+SIZE    := arm-none-eabi-size
 
 TARGET  := firmware
 BUILD   := build
@@ -30,22 +31,26 @@ CFLAGS := \
 	-I$(INC_DIR)
 
 LDFLAGS := \
-	-T $(LINKER_SCRIPT)
+	-T $(LINKER_SCRIPT) \
+	-Wl,-Map=$(BUILD)/$(TARGET).map
 
-all: $(TARGET).elf
+all: $(TARGET).elf $(TARGET).bin size
 
-$(TARGET).elf: $(OBJS)
+$(TARGET).elf: $(OBJS) $(LINKER_SCRIPT)
 	$(CC) $(CFLAGS) $(OBJS) $(LDFLAGS) -o $@
+
+# Raw flash image, starting at the vector table
+$(TARGET).bin: $(TARGET).elf
+	$(OBJCOPY) -O binary $< $@
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
+size: $(TARGET).elf
+	$(SIZE) $<
+
 clean:
-	rm -rf $(BUILD) $(TARGET).elf
+	rm -rf $(BUILD) $(TARGET).elf $(TARGET).bin
 
-flash: $(TARGET).elf
-	@echo "Flash command goes here"
-
-.PHONY: all clean flash
-
+.PHONY: all clean size
